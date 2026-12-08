@@ -1,0 +1,109 @@
+
+
+services:
+  web:
+    image: nginx:1.31.10
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf:/etc/nginx/conf.d:ro
+      - ./web/static:/usr/share/nginx/html:ro
+    depends_on:
+      - app
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    networks:
+      - frontend
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /run
+
+  app:
+    build: ./app
+    image: myapp:1.0
+    environment:
+      - DB_HOST=database
+      - DB_USER=appuser
+      - DB_PASSWORD_FILE=/run/secrets/db_password
+      - API_KEY_FILE=/run/secrets/api_key
+      - SECRET_KEY_FILE=/run/secrets/secret_key
+      - APP_ENV=production
+      - DEBUG=false
+    volumes:
+      - ./app:/app:ro
+      - ./appdata:/app/data
+    depends_on:
+      - database
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    secrets:
+      - db_password
+      - api_key
+      - secret_key
+    networks:
+      - frontend
+      - backend
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 0.5
+    pids_limit: 100
+    read_only: true
+
+  database:
+    image: postgres:17
+    environment:
+      - POSTGRES_USER=appuser
+      - POSTGRES_PASSWORD_FILE=/run/secrets/db_password
+      - POSTGRES_DB=appdb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    secrets:
+      - db_password
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - DAC_READ_SEARCH
+    networks:
+      - backend
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+    pids_limit: 200
+
+volumes:
+  pgdata:
+
+secrets:
+  db_password:
+    file: ./secrets/db_password.txt
+  api_key:
+    file: ./secrets/api_key.txt
+  secret_key:
+    file: ./secrets/secret_key.txt
+
+networks:
+  frontend:
+  backend:
+    internal: true
