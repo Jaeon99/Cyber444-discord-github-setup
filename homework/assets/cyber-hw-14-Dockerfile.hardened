@@ -1,0 +1,19 @@
+FROM python:3.15.2-slim
+
+ENV APP_ENV=production
+
+RUN useradd --uid 10001 --no-create-home jae
+
+WORKDIR /app
+
+COPY --chown=root:root --chmod=644 requirements.txt app.py /app/
+RUN pip install --no-cache-dir -r requirements.txt
+
+USER jae
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=3s CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')" || exit 1
+
+CMD ["python3", "app.py"]
+
